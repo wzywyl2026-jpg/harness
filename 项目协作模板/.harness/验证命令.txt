@@ -1,0 +1,8 @@
+# 交回时逐条运行。每行：名称 | 命令。任何一条失败，都不能报“已同步”。
+# 名称写进分派表的“完成标准”，例如“通过 T2 首页”。删掉行首的 # 即可启用。
+#
+# T2 首页 | npm test
+# 构建 | npm run build
+#
+# 首页截图（需先安装 Playwright，并且本地预览已在运行）：
+# 首页截图 | npx playwright screenshot http://localhost:5173 .harness/首页截图.png

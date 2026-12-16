@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness 工作台</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #eef0f4; --side: #e5e8ed; --surface: #ffffff; --surface-2: #f6f7f9; --hover: rgba(24, 28, 35, .055); --press: rgba(24, 28, 35, .09);
+    --ink: #181c23; --ink-2: #545d6b; --ink-3: #8c94a1; --line: #dadfe6; --line-2: #e9ecf0;
+    --accent: #3b48d6; --focus: rgba(59, 72, 214, .38);
+    --codex: #2c3441; --codex-on: #ffffff; --antigravity: #2563eb; --antigravity-on: #ffffff; --claude: #b7791f; --claude-on: #ffffff;
+    --busy: #a8620a; --busy-bg: #fbf0de; --review: #c63a54; --review-bg: #fbe8ec; --ok: #17865f; --ok-bg: #e2f4ec;
+    --shadow: 0 1px 2px rgba(24, 28, 35, .06), 0 8px 24px -12px rgba(24, 28, 35, .18);
+    --ease: cubic-bezier(.22, 1, .36, 1);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171c; --side: #0f1216; --surface: #1b1f26; --surface-2: #222730; --hover: rgba(233, 237, 243, .06); --press: rgba(233, 237, 243, .1);
+      --ink: #e9edf3; --ink-2: #a6afbc; --ink-3: #737d8b; --line: #2b313b; --line-2: #242932;
+      --accent: #8b95ff; --focus: rgba(139, 149, 255, .45);
+      --codex: #cbd3de; --codex-on: #14171c; --antigravity: #6e9bff; --antigravity-on: #0f1216; --claude: #e0a84a; --claude-on: #14171c;
+      --busy: #f0b355; --busy-bg: #3a2c14; --review: #f2788d; --review-bg: #3d1f27; --ok: #5bd3a2; --ok-bg: #15332a;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px -16px rgba(0, 0, 0, .6);
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 14px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased; font-feature-settings: "tnum";
+    display: grid; grid-template-columns: 288px 1fr; overflow: hidden;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus { outline: none; }
+  :focus-visible { box-shadow: 0 0 0 3px var(--focus); border-radius: 8px; }
+  .t-codex { --c: var(--codex); --on: var(--codex-on); }
+  .t-antigravity { --c: var(--antigravity); --on: var(--antigravity-on); }
+  .t-claude { --c: var(--claude); --on: var(--claude-on); }
+
+  /* 工具标识：圆角方块 + 两字母 */
+  .mono { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--c); color: var(--on);
+    font: 600 10.5px/1 -apple-system, "SF Pro Rounded", ui-rounded, sans-serif; letter-spacing: .2px; flex-shrink: 0; position: relative; transition: transform .25s var(--ease); }
+  .mono.lg { width: 44px; height: 44px; border-radius: 13px; font-size: 16px; }
+  .mono svg { width: 60%; height: 60%; }
+
+  /* ---------- 左侧 ---------- */
+  aside { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 18px 18px 12px; }
+  .mark { display: flex; align-items: center; gap: 3px; }
+  .mark i { width: 7px; height: 7px; border-radius: 50%; display: block; }
+  .mark i:nth-child(1) { background: var(--codex); } .mark i:nth-child(2) { background: var(--antigravity); } .mark i:nth-child(3) { background: var(--claude); }
+  .brand b { font-size: 15px; letter-spacing: .2px; }
+  .brand .dev { margin-left: auto; font-size: 12px; color: var(--ink-3); }
+  .search { margin: 0 12px 10px; position: relative; }
+  .search input { width: 100%; height: 32px; border: 1px solid var(--line); background: var(--surface); border-radius: 9px; padding: 0 52px 0 30px; font-size: 13px; transition: border-color .2s, box-shadow .2s; }
+  .search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); }
+  .search svg { position: absolute; left: 10px; top: 9px; width: 14px; height: 14px; color: var(--ink-3); }
+  .search kbd { position: absolute; right: 8px; top: 7px; }
+  kbd { font: 500 11px/1 -apple-system, sans-serif; color: var(--ink-3); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 2px 5px; background: var(--surface); }
+  .plist { flex: 1; overflow-y: auto; padding: 2px 10px 12px; scrollbar-width: thin; }
+  .proj { border-radius: 12px; padding: 4px 4px 6px; margin-bottom: 4px; transition: background .25s var(--ease), box-shadow .25s var(--ease); }
+  .proj.sel { background: var(--surface); box-shadow: var(--shadow); }
+  .pmain { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; text-align: left; padding: 7px 8px 6px; border-radius: 8px; }
+  .pname { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .proj:not(.sel) .pname { color: var(--ink-2); }
+  .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--busy); animation: pulse 2.4s var(--ease) infinite; flex-shrink: 0; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--busy) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
+  .count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--review-bg); color: var(--review); font-size: 11px; font-weight: 600; display: grid; place-items: center; flex-shrink: 0; }
+  /* 没选中的项目只显示三个图标；选中的项目图标在上、名字在下 */
+  .tiles { display: flex; gap: 2px; padding: 0 4px; }
+  .tile { display: flex; align-items: center; justify-content: center; gap: 4px; height: 30px; min-width: 32px; padding: 0 6px; border: 1px solid transparent; background: none; border-radius: 9px;
+    transition: background .18s, border-color .18s, transform .18s var(--ease); }
+  .tile .tl { display: none; }
+  .proj.sel .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 2px 2px 0; }
+  .proj.sel .tile { flex-direction: column; height: 54px; }
+  .proj.sel .tile .tl { display: block; font-size: 11.5px; }
+  .tile:hover:not(:disabled) { background: var(--hover); }
+  .tile:active:not(:disabled) { transform: scale(.96); background: var(--press); }
+  .tile:disabled { opacity: .35; cursor: not-allowed; }
+  .tile .tl { color: var(--ink-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile.lead .mono { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--c); }
+  .proj:not(.sel) .tile.lead .mono { box-shadow: 0 0 0 2px var(--side), 0 0 0 3.5px var(--c); }
+  /* 打开中：方块变成转圈；打开后：打勾 */
+  .mono.spin { color: transparent; background: transparent; box-shadow: none !important; }
+  .mono.spin::after { content: ""; position: absolute; inset: 1px; border-radius: 50%; border: 2px solid var(--c); border-right-color: transparent; animation: spin .7s linear infinite; }
+  .mono.lg.spin::after { inset: 8px; border-width: 3px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .mono.ok { background: var(--ok); color: #fff; animation: pop .45s var(--ease); }
+  @keyframes pop { 0% { transform: scale(.6); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+  .subs { margin: 6px 2px 0; padding-top: 6px; border-top: 1px dashed var(--line); }
+  .srow { display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; border: 0; background: none; text-align: left; padding: 0 7px; border-radius: 8px; transition: background .18s, transform .18s var(--ease); }
+  .srow:hover:not(:disabled) { background: var(--hover); }
+  .srow:active:not(:disabled) { transform: scale(.98); }
+  .srow:disabled { opacity: .4; cursor: not-allowed; }
+  .mono.sm { width: 16px; height: 16px; border-radius: 5px; font-size: 8.5px; }
+  .srow .sid { font-weight: 600; font-size: 12.5px; }
+  .srow .sn { flex: 1; min-width: 0; font-size: 12.5px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 10px; font-size: 11.5px; font-weight: 500; background: var(--surface-2); color: var(--ink-2); white-space: nowrap; flex-shrink: 0; }
+  .pill.busy { background: var(--busy-bg); color: var(--busy); } .pill.review { background: var(--review-bg); color: var(--review); } .pill.ok { background: var(--ok-bg); color: var(--ok); }
+  .sidefoot { border-top: 1px solid var(--line); padding: 10px 12px 12px; }
+  .keys { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--ink-3); margin-bottom: 10px; }
+  .keys span { display: inline-flex; align-items: center; gap: 3px; }
+  .footbtns { display: flex; gap: 8px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 13px; border: 1px solid var(--line); background: var(--surface); border-radius: 9px; font-size: 13px; white-space: nowrap;
+    transition: border-color .18s, background .18s, transform .18s var(--ease); }
+  .btn:hover { border-color: var(--ink-3); }
+  .btn:active { transform: scale(.97); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.quiet { border-color: transparent; background: none; color: var(--ink-2); }
+  .btn.quiet:hover { background: var(--hover); }
+  .btn.sm { height: 28px; padding: 0 10px; font-size: 12.5px; }
+  .footbtns .btn { flex: 1; }
+  .btn svg { width: 14px; height: 14px; }
+
+  /* ---------- 右侧 ---------- */
+  main { overflow-y: auto; min-height: 0; scrollbar-width: thin; }
+  .detail { max-width: 860px; margin: 0 auto; padding: 36px 44px 72px; view-transition-name: detail; }
+  .dh { display: flex; align-items: flex-start; gap: 16px; }
+  .dh h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 700; letter-spacing: -.2px; }
+  .dh .path { margin-top: 6px; color: var(--ink-3); font-size: 12.5px; word-break: break-all; }
+  .dh .path button { border: 0; background: none; color: var(--ink-3); padding: 0; margin-left: 10px; font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; }
+  .dh .path button:hover { color: var(--review); }
+  .dh .act { margin-left: auto; flex-shrink: 0; }
+
+  /* 接力轨道：本页唯一的视觉重点 */
+  .relay { margin: 30px 0 8px; background: var(--surface); border: 1px solid var(--line-2); border-radius: 18px; padding: 26px 28px 20px; box-shadow: var(--shadow); }
+  .track { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); }
+  .track::before { content: ""; position: absolute; left: calc(100% / 6); right: calc(100% / 6); top: 21px; height: 2px; border-radius: 1px;
+    background: linear-gradient(90deg, var(--codex), var(--antigravity) 50%, var(--claude)); opacity: .3; }
+  .baton { position: absolute; top: -6px; width: 56px; height: 56px; margin-left: -28px; border-radius: 18px; border: 2px solid var(--bc, var(--accent));
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--bc, var(--accent)) 14%, transparent); transition: left .6s var(--ease), border-color .6s var(--ease), box-shadow .6s var(--ease), opacity .3s; pointer-events: none; }
+  .baton.none { opacity: 0; }
+  .node { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; border: 0; background: none; padding: 0 6px 4px; border-radius: 14px; z-index: 1; }
+  .node:hover:not(:disabled) .mono.lg { transform: translateY(-2px); }
+  .node:active:not(:disabled) .mono.lg { transform: scale(.94); }
+  .node:disabled { opacity: .4; cursor: not-allowed; }
+  .node .nn { font-weight: 600; font-size: 14px; }
+  .node .roles { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 44px; }
+  .node .rl { font-size: 12px; color: var(--ink-3); }
+  .relay .say { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line-2); font-size: 13.5px; color: var(--ink-2); }
+  .relay .say b { color: var(--ink); font-weight: 600; }
+
+  .facts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 22px 2px 0; font-size: 13.5px; }
+  .facts .k { color: var(--ink-3); margin-right: 6px; }
+  .facts .next { flex-basis: 100%; }
+  .alerts { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 2px 0; }
+
+  section.blk { margin-top: 34px; }
+  .blk h2 { font-size: 15px; margin: 0 2px 12px; font-weight: 600; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .blk h2 small { font-weight: 400; font-size: 12.5px; color: var(--ink-3); }
+  .tasks { border: 1px solid var(--line-2); border-radius: 14px; background: var(--surface); overflow: hidden; }
+  .task { display: grid; grid-template-columns: 40px minmax(0, 1fr) 124px 84px 172px; align-items: center; gap: 12px; padding: 11px 16px; border-top: 1px solid var(--line-2); font-size: 13.5px; }
+  .task:first-child { border-top: 0; }
+  .task .id { font-weight: 600; color: var(--ink-2); }
+  .task .nm { min-width: 0; }
+  .task .nm .sub { display: block; font-size: 12px; color: var(--ink-3); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .task .who { display: flex; align-items: center; gap: 7px; color: var(--ink-2); }
+  .task .ops { display: flex; justify-content: flex-end; gap: 6px; }
+  .prompt { border: 1px solid var(--line-2); border-radius: 14px; background: var(--surface); padding: 14px 16px; }
+  .prompt pre { margin: 0; white-space: pre-wrap; font: 12.5px/1.7 ui-monospace, "SF Mono", Menlo, monospace; color: var(--ink-2); }
+  .prompt .row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 13px; color: var(--ink-2); }
+  .prompt .row .btn { margin-left: auto; }
+
+  .empty { min-height: 70vh; display: grid; place-items: center; text-align: center; }
+  .empty h1 { font-size: 22px; margin: 18px 0 8px; }
+  .empty p { color: var(--ink-2); max-width: 420px; margin: 0 auto 20px; }
+  .empty .mark { justify-content: center; gap: 6px; }
+  .empty .mark i { width: 12px; height: 12px; }
+  .skel { height: 64px; margin: 6px 4px; border-radius: 12px; background: linear-gradient(90deg, var(--hover), var(--press), var(--hover)); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  /* 提示 */
+  .toast { position: fixed; left: calc(50% + 144px); bottom: 28px; transform: translate(-50%, 14px) scale(.98); opacity: 0; display: flex; align-items: flex-start; gap: 10px;
+    background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 18px 48px -18px rgba(0, 0, 0, .35); padding: 11px 14px 11px 12px; border-radius: 13px;
+    font-size: 13.5px; max-width: min(560px, calc(100vw - 320px)); transition: opacity .25s var(--ease), transform .35s var(--ease); pointer-events: none; z-index: 50; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0) scale(1); pointer-events: auto; }
+  .toast .ic { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; background: var(--ok); color: #fff; margin-top: 1px; }
+  .toast.error .ic { background: var(--review); }
+  .toast.error { border-color: color-mix(in srgb, var(--review) 45%, var(--line)); }
+  .toast .ic svg { width: 12px; height: 12px; }
+  .toast .x { border: 0; background: none; color: var(--ink-3); padding: 0 0 0 6px; font-size: 16px; line-height: 1; }
+
+  /* 对话框 */
+  dialog { border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); padding: 24px 26px 20px; width: min(540px, 92vw); box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .45); }
+  dialog[open] { animation: rise .32s var(--ease); }
+  dialog::backdrop { background: rgba(15, 18, 22, .32); backdrop-filter: blur(3px); }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+  dialog h3 { margin: 0 0 4px; font-size: 18px; }
+  dialog .lead { margin: 0 0 6px; color: var(--ink-3); font-size: 13px; }
+  label.f { display: block; font-size: 13px; color: var(--ink-2); margin: 14px 0 6px; font-weight: 500; }
+  .in { width: 100%; border: 1px solid var(--line); background: var(--surface-2); border-radius: 9px; padding: 8px 11px; transition: border-color .2s, box-shadow .2s; }
+  .in:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus); background: var(--surface); }
+  textarea.in { min-height: 66px; resize: vertical; }
+  .approw { display: grid; grid-template-columns: 20px 104px 1fr auto; gap: 10px; align-items: center; margin-top: 8px; font-size: 13.5px; }
+  .approw .st { font-size: 11.5px; }
+  .approw .st.no { color: var(--review); } .approw .st.yes { color: var(--ok); }
+  .check { display: flex; align-items: center; gap: 7px; color: var(--ink-2); font-size: 13px; white-space: nowrap; }
+  .check input { accent-color: var(--accent); }
+  .note { color: var(--ink-3); font-size: 12.5px; margin-top: 8px; }
+  .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+
+  /* 切换项目时的淡入 */
+  ::view-transition-old(detail) { animation: vt-out .16s ease both; }
+  ::view-transition-new(detail) { animation: vt-in .3s var(--ease) both; }
+  @keyframes vt-out { to { opacity: 0; } }
+  @keyframes vt-in { from { opacity: 0; transform: translateY(6px); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after, ::view-transition-old(detail), ::view-transition-new(detail) { animation-duration: .001s !important; transition-duration: .001s !important; }
+  }
+  @media (max-width: 780px) {
+    body { grid-template-columns: 1fr; overflow: auto; }
+    aside { border-right: 0; border-bottom: 1px solid var(--line); }
+    main { overflow: visible; }
+    .detail { padding: 24px 18px 60px; }
+    .task { grid-template-columns: 36px minmax(0, 1fr); row-gap: 6px; }
+    .task > :nth-child(n+3) { grid-column: 2; }
+    .task .ops { justify-content: flex-start; }
+    .toast { left: 50%; max-width: calc(100vw - 32px); }
+    .dh { flex-wrap: wrap; } .dh .act { margin-left: 0; }
+    .relay { padding: 20px 12px 16px; }
+  }
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><b>Harness</b><span class="dev" id="device"></span></div>
+  <div class="search">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="m10.6 10.6 3.4 3.4" stroke-linecap="round"/></svg>
+    <input id="q" placeholder="搜索项目" autocomplete="off" aria-label="搜索项目">
+    <kbd id="kbdK">⌘K</kbd>
+  </div>
+  <div class="plist" id="plist"><div class="skel"></div><div class="skel"></div></div>
+  <div class="sidefoot">
+    <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd> 选项目</span><span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 切换工具</span></div>
+    <div class="footbtns">
+      <button class="btn" id="btnAdd"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke-linecap="round"/></svg>添加项目</button>
+      <button class="btn" id="btnSettings"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M14.2 8h-1.6M3.4 8H1.8M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1M12.4 12.4l-1.1-1.1M4.7 4.7 3.6 3.6" stroke-linecap="round"/></svg>设置</button>
+    </div>
+  </div>
+</aside>
+<main id="main"><div class="detail" id="detail"></div></main>
+<div class="toast" id="toast" role="status" aria-live="polite"><span class="ic"></span><span class="msg"></span></div>
+
+<dialog id="dlgAdd">
+  <h3>添加项目</h3>
+  <p class="lead">项目文件夹里要有《开发交接.md》，先把项目协作模板解压进去。</p>
+  <label class="f" for="addPath">项目文件夹</label>
+  <input class="in" id="addPath" placeholder="例如 ~/Projects/展厅">
+  <div class="note">放在设置里“项目所在文件夹”下的项目会自动出现，不用逐个添加。</div>
+  <div class="actions"><button class="btn quiet" data-close>取消</button><button class="btn primary" id="addOk">添加项目</button></div>
+</dialog>
+
+<dialog id="dlgSettings">
+  <h3>设置</h3>
+  <p class="lead">只保存在这台 Mac 上。</p>
+  <label class="f" for="setDevice">这台设备的名字</label>
+  <input class="in" id="setDevice" placeholder="例如 Mac mini">
+  <div class="note">会写进“当前写入方”，两台 Mac 请用不同的名字。</div>
+  <label class="f" for="setRoots">项目所在文件夹（每行一个）</label>
+  <textarea class="in" id="setRoots"></textarea>
+  <label class="f">三款工具的 App 名称</label>
+  <div id="appRows"></div>
+  <div class="note">与“应用程序”文件夹里的名字一致。Claude 桌面端不能带着文件夹打开，只会切到最前面，项目路径写在复制的提示语里。</div>
+  <label class="check" style="margin-top:16px"><input type="checkbox" id="setCopy">切换时顺手复制接手提示语</label>
+  <div class="actions"><button class="btn quiet" data-close>取消</button><button class="btn primary" id="setOk">保存设置</button></div>
+</dialog>
+
+<script>
+const TOOLS = ['Codex', 'Antigravity', 'Claude'];
+const MONO = { Codex: 'Cx', Antigravity: 'Ag', Claude: 'Cl' };
+const tcls = (t) => 't-' + String(t || '').toLowerCase();
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ICON_OK = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><path d="m2.5 6.2 2.3 2.3 4.7-5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_ERR = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3v3.6M6 8.8v.1" stroke-linecap="round"/></svg>';
+
+let state = null, lastJSON = '';
+const ui = { selected: null, query: '', lastPrompt: null, opening: null, done: null, baton: {} };
+try { ui.selected = localStorage.getItem('harness.selected'); } catch {}
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+async function api(path, body) {
+  const res = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Workbench': '1' }, body: JSON.stringify(body) } : {});
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '出错了');
+  return data;
+}
+
+let toastTimer;
+function toast(msg, isError) {
+  const t = $('#toast');
+  t.className = 'toast show' + (isError ? ' error' : '');
+  t.querySelector('.ic').innerHTML = isError ? ICON_ERR : ICON_OK;
+  t.querySelector('.msg').textContent = msg;
+  t.querySelector('.x')?.remove();
+  if (isError) { const x = document.createElement('button'); x.className = 'x'; x.setAttribute('aria-label', '关闭'); x.textContent = '×'; x.onclick = () => (t.className = 'toast'); t.appendChild(x); }
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.className = 'toast'), isError ? 9000 : 3200);
+}
+
+function copy(text) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(() => true, () => legacyCopy(text));
+  return Promise.resolve(legacyCopy(text));
+}
+function legacyCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch {}
+  ta.remove(); return ok;
+}
+
+const fillTemplate = (p, tool) => state.takeoverTemplate.replace(/\{name\}/g, p.name).replace(/\{path\}/g, p.path).replace(/\{device\}/g, state.device).replace(/\{tool\}/g, tool);
+const fillSub = (tpl, t, tool) => tpl.replace(/\{id\}/g, t.id).replace(/\{name\}/g, t.name || t.id).replace(/\{path\}/g, t.path)
+  .replace(/\{scope\}/g, t.scope || '（见记录）').replace(/\{device\}/g, state.device).replace(/\{tool\}/g, tool || t.tool);
+const busy = (w) => !!w && w !== '无';
+const writerParts = (w) => { const p = String(w || '').split(' / '); return { device: p[0] || '', tool: p[1] || '', time: p[2] || '' }; };
+const writerIs = (w, tool) => busy(w) && writerParts(w).tool === tool;
+function timeAgo(ms) {
+  const m = Math.round((Date.now() - ms) / 60000);
+  if (m < 1) return '刚刚'; if (m < 60) return m + ' 分钟前';
+  const h = Math.round(m / 60); if (h < 24) return h + ' 小时前';
+  return Math.round(h / 24) + ' 天前';
+}
+function statusKind(st) { return /待负责人验收|未完成/.test(st) ? 'review' : /进行中/.test(st) ? 'busy' : /已合并|已验收/.test(st) ? 'ok' : ''; }
+function statusText(st) { return /待负责人验收/.test(st) ? '待合并' : String(st || '').replace(/[：:].*$/, ''); }
+
+const visible = () => !state ? [] : state.projects.filter((p) => !ui.query || (p.name + ' ' + p.path).toLowerCase().includes(ui.query.toLowerCase()));
+const current = () => state && (state.projects.find((p) => p.path === ui.selected) || visible()[0] || state.projects[0]);
+
+function monoHTML(tool, key, size) {
+  const k = ui.opening === key ? ' spin' : ui.done === key ? ' ok' : '';
+  return `<span class="mono${size ? ' ' + size : ''}${k}">${ui.done === key ? ICON_OK : MONO[tool] || '?'}</span>`;
+}
+
+// ---------- 左侧 ----------
+function renderSidebar() {
+  $('#device').textContent = state.device;
+  const box = $('#plist');
+  const list = visible();
+  if (!state.projects.length) { box.innerHTML = '<div class="note" style="padding:6px 10px">还没有项目</div>'; return; }
+  if (!list.length) { box.innerHTML = `<div class="note" style="padding:6px 10px">没有找到“${esc(ui.query)}”</div>`; return; }
+  const cur = current();
+  box.innerHTML = list.map((p) => {
+    const i = state.projects.indexOf(p);
+    const alerts = p.tasks.review + p.tasks.unfinished + p.pendingDecisions + (p.subtasks || []).filter((t) => /待负责人验收/.test(t.status)).length;
+    const tiles = TOOLS.map((t) => {
+      const missing = state.apps[t].installed === false;
+      const title = missing ? `没找到 ${state.apps[t].app}.app，请在设置里改 App 名称` : `用 ${t} 打开“${p.name}”${p.lead === t ? '（负责人）' : ''}`;
+      return `<button class="tile ${tcls(t)}${p.lead === t ? ' lead' : ''}" data-i="${i}" data-tool="${t}" ${missing ? 'disabled' : ''} title="${esc(title)}">${monoHTML(t, p.path + '|' + t)}<span class="tl">${t}</span></button>`;
+    }).join('');
+    const subs = (p.subtasks || []).map((t, j) => {
+      const known = TOOLS.includes(t.tool);
+      const missing = known && state.apps[t.tool].installed === false;
+      return `<button class="srow ${tcls(t.tool)}" data-i="${i}" data-sub="${j}" ${!known || missing ? 'disabled' : ''} title="${esc(known ? `用 ${t.tool} 打开子任务 ${t.id} 的文件夹` : '执行工具不是三款之一')}">
+        ${monoHTML(t.tool, t.path + '|' + t.tool, 'sm')}<span class="sid">${esc(t.id)}</span><span class="sn">${esc(t.name || t.tool)}</span><span class="pill ${statusKind(t.status)}">${esc(statusText(t.status))}</span></button>`;
+    }).join('');
+    return `<div class="proj${cur && p.path === cur.path ? ' sel' : ''}">
+      <button class="pmain" data-sel="${i}" title="${esc(p.path)}"><span class="pname">${esc(p.name)}</span>${busy(p.writer) ? '<span class="pulse" title="有工具正在写"></span>' : ''}${alerts ? `<span class="count" title="待处理事项">${alerts}</span>` : ''}</button>
+      <div class="tiles">${tiles}</div>${subs ? `<div class="subs">${subs}</div>` : ''}</div>`;
+  }).join('');
+}
+
+// ---------- 右侧 ----------
+function renderDetail() {
+  const box = $('#detail');
+  if (!state.projects.length) {
+    box.innerHTML = `<div class="empty"><div><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <h1>还没有项目</h1><p>把项目协作模板解压到项目文件夹里，再添加进来；或者在设置里填上项目所在的文件夹（现在是 ${esc(state.scanRoots.join('、') || '未设置')}）。</p>
+      <button class="btn primary" data-open="add">添加项目</button> <button class="btn" data-open="settings">打开设置</button></div></div>`;
+    return;
+  }
+  const p = current();
+  ui.selected = p.path;
+  try { localStorage.setItem('harness.selected', p.path); } catch {}
+  const pi = state.projects.indexOf(p);
+  const w = writerParts(p.writer);
+  const holder = busy(p.writer) && TOOLS.includes(w.tool) ? w.tool : p.recent && TOOLS.includes(p.recent.tool) ? p.recent.tool : TOOLS.includes(p.lead) ? p.lead : null;
+
+  const nodes = TOOLS.map((t) => {
+    const roles = [];
+    if (p.lead === t) roles.push('<span class="pill">负责人</span>');
+    if (writerIs(p.writer, t)) roles.push(`<span class="pill busy">正在写${w.device && w.device !== state.device ? `，在 ${esc(w.device)}` : ''}</span>`);
+    else if (p.recent && p.recent.tool === t) roles.push(`<span class="rl">${timeAgo(p.recent.at)}切换过</span>`);
+    const missing = state.apps[t].installed === false;
+    return `<button class="node ${tcls(t)}" data-i="${pi}" data-tool="${t}" ${missing ? 'disabled' : ''} title="${esc(missing ? `没找到 ${state.apps[t].app}.app` : `用 ${t} 打开这个项目`)}">
+      ${monoHTML(t, p.path + '|' + t, 'lg')}<span class="nn">${t}</span><span class="roles">${roles.join('')}</span></button>`;
+  }).join('');
+
+  const say = busy(p.writer)
+    ? `<b>${esc(w.tool || p.writer)}</b> 正在写${w.device ? `（${esc(w.device)}${w.time ? `，${esc(w.time.slice(5))} 开始` : ''}）` : ''}。换到别的工具前，先让它交回。`
+    : `现在<b>没有工具在写</b>，可以直接切换。`;
+
+  const alerts = [
+    p.tasks.review ? `<span class="pill review">${p.tasks.review} 项待负责人验收</span>` : '',
+    p.tasks.unfinished ? `<span class="pill review">${p.tasks.unfinished} 项未完成</span>` : '',
+    p.pendingDecisions ? `<span class="pill review">${p.pendingDecisions} 条待负责人确认</span>` : '',
+  ].join('');
+
+  // 分派表与子任务合成一张任务表
+  const subs = p.subtasks || [];
+  const rows = (p.taskRows || []).map((r) => ({ ...r, sub: subs.find((s) => s.id === r.id) }));
+  for (const s of subs) if (!rows.some((r) => r.id === s.id)) rows.push({ id: s.id, name: s.name, tool: s.tool, status: s.status, sub: s });
+  const taskHTML = rows.map((r) => {
+    const s = r.sub;
+    const st = s ? s.status : r.status;
+    const tool = (s && s.tool) || r.tool;
+    const subLine = s ? `独立文件夹，只改 ${esc(s.scope || '—')}${busy(s.writer) ? `，${esc(writerParts(s.writer).tool)} 正在写` : ''}` : '';
+    const si = s ? subs.indexOf(s) : -1;
+    const ops = s ? `${/待负责人验收/.test(s.status) ? `<button class="btn sm" data-merge="${si}">复制合并提示语</button>` : ''}${TOOLS.includes(s.tool) ? `<button class="btn sm" data-i="${pi}" data-sub="${si}">打开</button>` : ''}` : '';
+    return `<div class="task"><span class="id">${esc(r.id)}</span><span class="nm">${esc(r.name || '—')}${subLine ? `<span class="sub">${subLine}</span>` : ''}</span>
+      <span class="who ${tcls(tool)}">${TOOLS.includes(tool) ? `<span class="mono sm">${MONO[tool]}</span>` : ''}${esc(tool || '—')}</span>
+      <span>${st ? `<span class="pill ${statusKind(st)}">${esc(statusText(st))}</span>` : ''}</span><span class="ops">${ops}</span></div>`;
+  }).join('');
+
+  const lp = ui.lastPrompt && (ui.lastPrompt.path === p.path || subs.some((t) => t.path === ui.lastPrompt.path)) ? ui.lastPrompt : null;
+  const removable = (state.projectsAdded || []).includes(p.path);
+  box.innerHTML = `
+    <div class="dh"><div><h1>${esc(p.name)}</h1><div class="path">${esc(p.path)}${removable ? `<button data-rm="${esc(p.path)}">从工作台移除</button>` : ''}</div></div>
+      <div class="act"><button class="btn" id="btnHandback" title="发给正在用的工具，让它提交并交回">复制交回提示语</button></div></div>
+    <section class="relay" aria-label="接力轨道">
+      <div class="track"><span class="baton${holder ? '' : ' none'}" id="baton"></span>${nodes}</div>
+      <div class="say">${say}</div>
+    </section>
+    <div class="facts">
+      ${p.mode ? `<span><span class="k">模式</span>${esc(p.mode)}</span>` : ''}
+      ${p.branch && p.mode !== '仅本机' ? `<span><span class="k">分支</span>${esc(p.branch)}</span>` : ''}
+      ${p.recent ? `<span><span class="k">上次切换</span>${esc(p.recent.tool)}，${timeAgo(p.recent.at)}</span>` : ''}
+      ${p.next ? `<span class="next"><span class="k">下一步</span>${esc(p.next)}</span>` : ''}
+    </div>
+    ${alerts ? `<div class="alerts">${alerts}</div>` : ''}
+    ${rows.length ? `<section class="blk"><h2>任务<small>${subs.length ? `${subs.length} 个子任务在各自的文件夹里同时进行，交回后由负责人逐个合并` : '来自分派表'}</small></h2><div class="tasks">${taskHTML}</div></section>` : ''}
+    ${lp ? `<section class="blk"><div class="prompt"><div class="row">刚才给 ${esc(lp.tool)} 复制的${esc(lp.label || '')}接手提示语<button class="btn sm" id="btnRecopy">再复制一次</button></div><pre>${esc(lp.text)}</pre></div></section>` : ''}
+  `;
+  placeBaton(p.path, holder);
+}
+
+// 接力棒：从这个项目上一次的位置滑到新位置
+function placeBaton(path, holder) {
+  const b = $('#baton');
+  if (!b || !holder) return;
+  const pos = (t) => `calc(100% / 6 + ${TOOLS.indexOf(t)} * 100% / 3)`;
+  const prev = ui.baton[path];
+  b.style.setProperty('--bc', `var(--${holder.toLowerCase()})`);
+  if (prev && prev !== holder && !REDUCED) {
+    b.style.transition = 'none';
+    b.style.left = pos(prev);
+    b.getBoundingClientRect();
+    b.style.transition = '';
+  }
+  b.style.left = pos(holder);
+  ui.baton[path] = holder;
+}
+
+function render(animate) {
+  const go = () => { renderSidebar(); renderDetail(); };
+  if (animate && document.startViewTransition && !REDUCED) document.startViewTransition(go);
+  else go();
+}
+
+async function refresh(force) {
+  try {
+    const s = await api('/api/state');
+    const json = JSON.stringify(s);
+    if (!force && json === lastJSON) return; // 数据没变就不重画，避免闪动
+    lastJSON = json; state = s; render(false);
+  } catch (e) { toast('读取失败：' + e.message, true); }
+}
+
+function select(path, animate) {
+  if (path === ui.selected) return;
+  ui.selected = path;
+  render(animate);
+}
+
+async function switchTo(p, tool, sub) {
+  const target = sub || p;
+  const key = target.path + '|' + tool;
+  if (ui.opening) return;
+  let copied = false;
+  if (state.copyPrompt) {
+    const prompt = sub ? fillSub(state.subtaskTemplate, sub, tool) : fillTemplate(p, tool);
+    copied = await copy(prompt); // 先复制，保证仍在点击动作里，浏览器才允许写剪贴板
+    ui.lastPrompt = { path: target.path, tool, text: prompt, label: sub ? `子任务 ${sub.id} ` : '' };
+  }
+  ui.selected = p.path;
+  ui.opening = key; ui.done = null;
+  render(false);
+  try {
+    const r = await api('/api/switch', { path: target.path, tool });
+    ui.opening = null;
+    if (!r.ok) { render(false); toast(r.error, true); return; }
+    ui.done = key;
+    const what = sub ? `子任务 ${sub.id}` : `“${p.name}”`;
+    const where = state.apps[tool].openFolder ? `已用 ${tool} 打开${what}` : `已切到 ${tool}`;
+    const extra = state.copyPrompt ? (copied ? '，接手提示语已复制' : '，提示语复制没成功，可在下方手动复制') : '';
+    const w = sub ? sub.writer : p.writer;
+    if (busy(w) && !writerIs(w, tool)) toast(`${where}${extra}。注意：${w} 正在写，接手检查会拦下，先让它交回。`, true);
+    else toast(where + extra + '。');
+    setTimeout(() => { if (ui.done === key) { ui.done = null; render(false); } }, 1400);
+  } catch (e) { ui.opening = null; toast(e.message, true); }
+  await refresh(true);
+}
+
+// ---------- 事件 ----------
+document.addEventListener('click', async (e) => {
+  const tileOrNode = e.target.closest('button.tile, button.node');
+  if (tileOrNode) return switchTo(state.projects[+tileOrNode.dataset.i], tileOrNode.dataset.tool);
+  const subBtn = e.target.closest('button[data-sub]');
+  if (subBtn) { const p = state.projects[+subBtn.dataset.i]; const t = p.subtasks[+subBtn.dataset.sub]; return switchTo(p, t.tool, t); }
+  const pm = e.target.closest('button.pmain');
+  if (pm) return select(state.projects[+pm.dataset.sel].path, true);
+  const mg = e.target.closest('button[data-merge]');
+  if (mg) {
+    const p = current(); const t = p.subtasks[+mg.dataset.merge];
+    const ok = await copy(fillSub(state.mergeTemplate, t));
+    return toast(ok ? `合并提示语已复制，发给负责人${p.lead ? ' ' + p.lead : ''}。` : '复制没成功，请检查浏览器的剪贴板权限。', !ok);
+  }
+  const rm = e.target.closest('button[data-rm]');
+  if (rm) {
+    try { const r = await api('/api/projects/remove', { path: rm.dataset.rm }); if (r.stillScanned) toast('这个项目在“项目所在文件夹”里，会被自动找到。要隐藏它，请在设置里调整文件夹。', true); else toast('已从工作台移除，文件没有动。'); }
+    catch (err) { toast(err.message, true); }
+    return refresh(true);
+  }
+  if (e.target.closest('#btnHandback')) {
+    const ok = await copy(state.handbackPrompt);
+    return toast(ok ? '交回提示语已复制，发给正在用的工具。' : '复制没成功，请检查浏览器的剪贴板权限。', !ok);
+  }
+  if (e.target.closest('#btnRecopy')) { const ok = await copy(ui.lastPrompt.text); return toast(ok ? '已复制。' : '复制没成功。', !ok); }
+  const op = e.target.closest('[data-open]');
+  if (op) return op.dataset.open === 'add' ? openAdd() : openSettings();
+  if (e.target.matches('[data-close]')) e.target.closest('dialog').close();
+});
+
+$('#q').addEventListener('input', (e) => { ui.query = e.target.value.trim(); const v = visible(); if (v.length && !v.some((p) => p.path === ui.selected)) ui.selected = v[0].path; render(false); });
+$('#q').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { e.target.value = ''; ui.query = ''; render(false); e.target.blur(); }
+  if (e.key === 'Enter') { const v = visible(); if (v[0]) { select(v[0].path, true); e.target.blur(); } }
+});
+if (!/Mac/.test(navigator.platform)) $('#kbdK').textContent = 'Ctrl K';
+
+document.addEventListener('keydown', (e) => {
+  if (!state) return;
+  const typing = /INPUT|TEXTAREA/.test(document.activeElement.tagName) || document.querySelector('dialog[open]');
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#q').focus(); $('#q').select(); return; }
+  if ((e.metaKey || e.ctrlKey) && e.key === ',') { e.preventDefault(); openSettings(); return; }
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  const v = visible();
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && v.length) {
+    e.preventDefault();
+    const i = Math.max(0, v.findIndex((p) => p.path === ui.selected));
+    const n = v[(i + (e.key === 'ArrowDown' ? 1 : v.length - 1)) % v.length];
+    select(n.path, true);
+    document.querySelector('.proj.sel')?.scrollIntoView({ block: 'nearest', behavior: REDUCED ? 'auto' : 'smooth' });
+  }
+  if (['1', '2', '3'].includes(e.key)) {
+    const p = current(); const t = TOOLS[+e.key - 1];
+    if (p && state.apps[t].installed !== false) { e.preventDefault(); switchTo(p, t); }
+  }
+});
+
+function openAdd() { $('#addPath').value = ''; $('#dlgAdd').showModal(); setTimeout(() => $('#addPath').focus(), 30); }
+$('#btnAdd').onclick = openAdd;
+$('#addPath').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#addOk').click(); });
+$('#addOk').onclick = async () => {
+  try { await api('/api/projects/add', { path: $('#addPath').value }); $('#dlgAdd').close(); toast('已添加项目。'); await refresh(true); }
+  catch (e) { toast(e.message, true); }
+};
+
+function openSettings() {
+  $('#setDevice').value = state.device;
+  $('#setRoots').value = state.scanRoots.join('\n');
+  $('#setCopy').checked = state.copyPrompt;
+  $('#appRows').innerHTML = TOOLS.map((t) => {
+    const a = state.apps[t];
+    const st = a.installed === true ? '<span class="st yes">已找到</span>' : a.installed === false ? '<span class="st no">没找到</span>' : '';
+    return `<div class="approw ${tcls(t)}"><span class="mono">${MONO[t]}</span><span>${t} ${st}</span><input class="in" data-app="${t}" value="${esc(a.app)}" aria-label="${t} 的 App 名称">
+      <label class="check"><input type="checkbox" data-folder="${t}" ${a.openFolder ? 'checked' : ''}>带上项目文件夹</label></div>`;
+  }).join('');
+  $('#dlgSettings').showModal();
+}
+$('#btnSettings').onclick = openSettings;
+$('#setOk').onclick = async () => {
+  const apps = {};
+  for (const t of TOOLS) apps[t] = { app: document.querySelector(`[data-app="${t}"]`).value, openFolder: document.querySelector(`[data-folder="${t}"]`).checked };
+  try {
+    await api('/api/settings', { device: $('#setDevice').value, scanRoots: $('#setRoots').value.split('\n'), apps, copyPrompt: $('#setCopy').checked });
+    $('#dlgSettings').close(); toast('设置已保存。'); refresh(true);
+  } catch (e) { toast(e.message, true); }
+};
+
+window.addEventListener('focus', () => refresh(false));
+setInterval(() => refresh(false), 8000);
+refresh(true);
+</script>
+</body>
+</html>

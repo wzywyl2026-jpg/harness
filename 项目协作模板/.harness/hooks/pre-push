@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# git 上传前钩子：任何工具执行 git push 前自动运行“交接检查.sh 上传前”。
+# 交接检查脚本自己上传时已做过同样的检查，用 HARNESS_IN_CHECK 跳过重复。
+[ "${HARNESS_IN_CHECK:-}" = 1 ] && exit 0
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
+[ -f .harness/交接检查.sh ] || { echo "找不到 .harness/交接检查.sh，上传已拦下"; exit 1; }
+exec bash .harness/交接检查.sh 上传前
