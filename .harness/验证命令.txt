@@ -1,0 +1,4 @@
+# 交回时逐条运行。每行：名称 | 命令。任何一条失败，都不能报“已同步”。
+脚本语法 | bash -n 项目协作模板/.harness/交接检查.sh && bash -n .harness/交接检查.sh
+脚本一致 | cmp -s 项目协作模板/.harness/交接检查.sh .harness/交接检查.sh
+工作台语法 | node --check 工作台/server.js
